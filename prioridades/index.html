@@ -137,6 +137,7 @@ i.lv{background:var(--c)}
 </div>
 <section class="exp" id="fin"><div class="wrapx">
 <div id="sendbox"><h2>Enviar mis respuestas</h2><p>Al enviar, Issyx Labs recibe sus respuestas para analizar las prioridades. Después podrá descargar una copia en PDF.</p>
+<div style="margin:6px 0 14px;max-width:460px"><label for="copia" style="display:block;font-size:13px;color:#dbe5f2;margin-bottom:6px">Enviar una copia a otro correo (opcional)</label><input type="email" id="copia" placeholder="correo@ejemplo.com" autocomplete="email" style="width:100%;font-family:inherit;font-size:14px;border:1px solid #cfd6df;border-radius:9px;padding:9px 11px;background:#fff;color:#1d2b3a"></div>
 <label class="chk"><input type="checkbox" id="okp"><span>Acepto que Issyx Labs reciba y trate estos datos para analizar las prioridades, conforme a su <a href="/privacy-policy.html" target="_blank" rel="noopener">política de privacidad</a>.</span></label>
 <div class="expg"><button class="btn pri big" id="bsend" onclick="sendForm()">Enviar</button></div><div class="err" id="err"></div></div>
 <div id="donebox" style="display:none"><div class="okmark">✓</div><h2>Enviado</h2><p>Gracias. Hemos recibido sus respuestas y las usaremos para definir las prioridades.</p>
@@ -729,9 +730,10 @@ function sendForm(){
  const err=document.getElementById('err');err.textContent='';
  if(!cv('cliente').trim()){err.textContent='Indique el nombre del despacho o empresa al inicio de la hoja.';document.getElementById('b-ctx').scrollIntoView();return}
  if(!Object.keys(ST.r).length){err.textContent='Valore al menos un servicio antes de enviar.';return}
+ const cp=document.getElementById('copia').value.trim();if(cp&&!/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]{2,}$/.test(cp)){err.textContent='El correo para la copia no es válido. Revíselo o déjelo en blanco.';document.getElementById('copia').focus();return}
  if(!document.getElementById('okp').checked){err.textContent='Marque la casilla de aceptación para poder enviar.';return}
  const btn=document.getElementById('bsend');btn.disabled=true;btn.textContent='Enviando…';
- const go=(b64,nm)=>{const p=new URLSearchParams();p.set('secreto',SECRET);p.set('cliente',cv('cliente'));p.set('contacto',cv('contacto'));p.set('fecha',ST.ctx.fecha||'');p.set('resumen_html',emailHtml());p.set('csv','\ufeff'+csvText());p.set('csv_nombre',fname()+'.csv');p.set('pdf_b64',b64);p.set('pdf_nombre',nm);p.set('json',JSON.stringify(ST));
+ const go=(b64,nm)=>{const p=new URLSearchParams();p.set('secreto',SECRET);p.set('cliente',cv('cliente'));p.set('contacto',cv('contacto'));p.set('fecha',ST.ctx.fecha||'');p.set('resumen_html',emailHtml());p.set('csv','\ufeff'+csvText());p.set('csv_nombre',fname()+'.csv');p.set('pdf_b64',b64);p.set('copia',document.getElementById('copia').value.trim());p.set('pdf_nombre',nm);p.set('json',JSON.stringify(ST));
  return fetch(HOOK,{method:'POST',mode:'no-cors',body:p})};
  makePDF().then(b=>new Promise((r,j)=>{const f=new FileReader();f.onload=()=>r(String(f.result).split(',')[1]);f.onerror=j;f.readAsDataURL(b)})).then(b64=>go(b64,fname()+'.pdf'),()=>go(btoa('PDF no disponible'),fname()+'.txt'))
  .then(()=>{ST.sent=true;save();showDone()},()=>{btn.disabled=false;btn.textContent='Enviar';err.textContent='No se pudo enviar. Revise su conexión e inténtelo de nuevo.'})}
