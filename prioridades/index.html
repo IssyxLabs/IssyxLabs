@@ -700,7 +700,8 @@ function makePDF(){return new Promise((res,rej)=>{
  d.setFont('helvetica','bold');d.setFontSize(11);d.setTextColor(...NAVY);d.text('Importancia por servicio (1 = baja prioridad, 5 = prioridad maxima)'.replace('maxima','máxima'),M,y);
  d.autoTable({startY:y+3,head:[['Nivel','Servicio','Area'.replace('Area','Área'),'Nota']],body,theme:'grid',margin:{left:M,right:M,bottom:16},headStyles:{fillColor:NAVY,textColor:255,fontSize:9},styles:{fontSize:8.5,cellPadding:1.8,textColor:[29,43,58],lineColor:[207,214,223],overflow:'linebreak'},columnStyles:{0:{cellWidth:14,halign:'center',fontStyle:'bold'},1:{cellWidth:70},2:{cellWidth:48}},
   didParseCell:h=>{if(h.section==='body'&&h.column.index===0){h.cell.styles.fillColor=COL[+h.cell.raw];h.cell.styles.textColor=255}}});
- let yy=d.lastAutoTable.finalY+5;if(sin){d.setFont('helvetica','italic');d.setFontSize(9);d.setTextColor(90,100,115);d.text(sin+' servicios sin valorar.',M,yy)}
+ const SN=Object.keys(ALL).filter(id=>ST.r[id]===undefined).map(id=>[clean(ALL[id].t),clean(ALL[id].b.t)]);
+ if(SN.length){d.autoTable({startY:d.lastAutoTable.finalY+8,head:[['Servicios sin valorar ('+SN.length+')','Área']],body:SN,theme:'grid',margin:{left:M,right:M,bottom:16},headStyles:{fillColor:[90,100,115],textColor:255,fontSize:9},styles:{fontSize:8.5,cellPadding:1.8,textColor:[29,43,58],lineColor:[207,214,223],overflow:'linebreak'},columnStyles:{1:{cellWidth:62}}})}
  const n=d.getNumberOfPages();for(let i=1;i<=n;i++){d.setPage(i);d.setFont('helvetica','normal');d.setFontSize(8);d.setTextColor(120,130,145);d.text('Issyx Labs  |  Pagina '.replace('Pagina','Página')+i+' de '+n,W/2,289,{align:'center'})}
  res(d.output('blob'))}catch(e){rej(e)}})}
 function saveBlob(b,n){const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
@@ -721,7 +722,7 @@ function emailHtml(){const R=rows();const t='style="border-collapse:collapse;wid
  let h=`<div style="font-family:Arial,sans-serif;color:#1d2b3a"><h2 style="color:#0F2643">Análisis de prioridades · ${esc(cv('cliente'))}</h2><p>Fecha: ${esc(ST.ctx.fecha||'')}</p>`;
  h+=`<table ${t}>`+CTX.filter(x=>cv(x[0])&&x[0]!=='fecha').map(x=>`<tr><th ${th} style="width:35%">${esc(x[1])}</th><td ${td}>${esc(cv(x[0]))}</td></tr>`).join('')+'</table>';
  h+=`<h3 style="color:#0F2643">Importancia por servicio (1 = baja prioridad, 5 = prioridad máxima)</h3><table ${t}><tr><th ${th}>Nivel</th><th ${th}>Servicio</th><th ${th}>Área</th><th ${th}>Nota</th></tr>`+R.map(x=>`<tr><td ${td} style="border:1px solid #cfd6df;padding:6px 8px;text-align:center;font-weight:bold;color:#fff;background:${col[x.r]}">${x.r}</td><td ${td}>${esc(x.t)}</td><td ${td}>${esc(x.b)}</td><td ${td}>${esc(x.n)}</td></tr>`).join('')+'</table>';
- const sin=Object.keys(ALL).filter(id=>ST.r[id]===undefined);if(sin.length)h+=`<p style="color:#6b7686">Sin valorar (${sin.length}): ${sin.map(id=>esc(ALL[id].t)).join('; ')}</p>`;
+ const sin=Object.keys(ALL).filter(id=>ST.r[id]===undefined);if(sin.length)h+=`<h3 style="color:#0F2643">Servicios sin valorar (${sin.length})</h3><table ${t}><tr><th ${th}>Servicio</th><th ${th}>Área</th></tr>`+sin.map(id=>`<tr><td ${td}>${esc(ALL[id].t)}</td><td ${td}>${esc(ALL[id].b.t)}</td></tr>`).join('')+'</table>';
  return h+'</div>'}
 function csvText(){const q=v=>'"'+String(v).replace(/"/g,'""')+'"';return tableRows().map(r=>r.map(q).join(',')).join('\r\n')}
 function sendForm(){
@@ -730,8 +731,10 @@ function sendForm(){
  if(!Object.keys(ST.r).length){err.textContent='Valore al menos un servicio antes de enviar.';return}
  if(!document.getElementById('okp').checked){err.textContent='Marque la casilla de aceptación para poder enviar.';return}
  const btn=document.getElementById('bsend');btn.disabled=true;btn.textContent='Enviando…';
- const p=new URLSearchParams();p.set('secreto',SECRET);p.set('cliente',cv('cliente'));p.set('contacto',cv('contacto'));p.set('fecha',ST.ctx.fecha||'');p.set('resumen_html',emailHtml());p.set('csv','﻿'+csvText());p.set('csv_nombre',fname()+'.csv');p.set('json',JSON.stringify(ST));
- fetch(HOOK,{method:'POST',mode:'no-cors',body:p}).then(()=>{ST.sent=true;save();showDone()},()=>{btn.disabled=false;btn.textContent='Enviar';err.textContent='No se pudo enviar. Revise su conexión e inténtelo de nuevo.'})}
+ const go=(b64,nm)=>{const p=new URLSearchParams();p.set('secreto',SECRET);p.set('cliente',cv('cliente'));p.set('contacto',cv('contacto'));p.set('fecha',ST.ctx.fecha||'');p.set('resumen_html',emailHtml());p.set('csv','\ufeff'+csvText());p.set('csv_nombre',fname()+'.csv');p.set('pdf_b64',b64);p.set('pdf_nombre',nm);p.set('json',JSON.stringify(ST));
+ return fetch(HOOK,{method:'POST',mode:'no-cors',body:p})};
+ makePDF().then(b=>new Promise((r,j)=>{const f=new FileReader();f.onload=()=>r(String(f.result).split(',')[1]);f.onerror=j;f.readAsDataURL(b)})).then(b64=>go(b64,fname()+'.pdf'),()=>go(btoa('PDF no disponible'),fname()+'.txt'))
+ .then(()=>{ST.sent=true;save();showDone()},()=>{btn.disabled=false;btn.textContent='Enviar';err.textContent='No se pudo enviar. Revise su conexión e inténtelo de nuevo.'})}
 if(ST.sent)showDone();
 render();
 </script>
